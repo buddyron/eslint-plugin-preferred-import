@@ -50,6 +50,8 @@
     "@typescript-eslint/rule-tester": "^8.74.0",
     "eslint": "^10.16.0",
     "eslint-plugin-import-x": "^4.19.0",
+    "eslint-v8": "npm:eslint@^8.57.1",
+    "eslint-v9": "npm:eslint@^9.39.5",
     "husky": "^8.0.1",
     "jest": "^30.5.2",
     "lint-staged": "^13.0.1",
