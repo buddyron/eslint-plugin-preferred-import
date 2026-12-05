@@ -20,8 +20,8 @@ npm i eslint-plugin-preferred-import --save-dev
 # Usage
 ## If your project is based on **Typescript**, use the `ts-import` rule
 
-### ESLint 9+ (Flat Config)
-Here is a suggested ESLint configuration for ESLint 9+:
+### ESLint 9 and 10 (Flat Config)
+Here is a suggested ESLint configuration for ESLint 9 and 10:
 ```javascript
 // eslint.config.mjs
 import eslint from '@eslint/js'
@@ -47,8 +47,8 @@ export default tseslint.config(
 )
 ```
 
-### ESLint 8 and below
-Here is a suggested ESLint configuration for ESLint 8 and below:
+### ESLint 8.57 (eslintrc)
+Here is a suggested ESLint configuration for ESLint 8.57:
 ```javascript
 {
   parser: '@typescript-eslint/parser', // Should be used ts-eslint parser
@@ -93,15 +93,15 @@ module.exports = {
 The js-imports rule checks for replaceable paths based on the configuration provided in the rules object, and it is auto-fixable.
 
 # Supported Rules
-* [`ts-imports`](https://github.com/ronparkdev/eslint-plugin-preferred-import/blob/master/documents/ts-imports.md) : Checks for replaceable paths based on `basePath` and `paths` field in tsconfig.json, and is auto-fixable.
+* [`ts-imports`](https://github.com/buddyron/eslint-plugin-preferred-import/blob/main/documents/ts-imports.md) : Checks for replaceable paths based on `basePath` and `paths` field in tsconfig.json, and is auto-fixable.
 
-* [`js-imports`](https://github.com/ronparkdev/eslint-plugin-preferred-import/blob/master/documents/js-imports.md) : Checks for replaceable paths based on configuration provided in the rules object, and is auto-fixable.
+* [`js-imports`](https://github.com/buddyron/eslint-plugin-preferred-import/blob/main/documents/js-imports.md) : Checks for replaceable paths based on configuration provided in the rules object, and is auto-fixable.
 
 # License
 BSD License
 
-[npm-image]: http://img.shields.io/npm/v/eslint-plugin-preferred-import.svg
+[npm-image]: https://img.shields.io/npm/v/eslint-plugin-preferred-import.svg
 [npm-url]: https://npmjs.org/package/eslint-plugin-preferred-import
 
-[build-image]: http://img.shields.io/github/workflow/status/ronpark-dev/eslint-plugin-preferred-import/Build%20and%20unit%20test.svg
-[build-url]: https://github.com/ronpark-dev/eslint-plugin-preferred-import/actions/workflows/ci.yml
+[build-image]: https://img.shields.io/github/actions/workflow/status/buddyron/eslint-plugin-preferred-import/ci.yml?branch=main
+[build-url]: https://github.com/buddyron/eslint-plugin-preferred-import/actions/workflows/ci.yml
