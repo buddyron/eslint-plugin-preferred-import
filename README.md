@@ -104,7 +104,7 @@ With `usePackageImports: true`, both rules also rewrite a relative import to the
 import { one } from '../util/one' // becomes '#src/util/one'
 import { config } from '../config.js' // becomes '#config'
 ```
-Where several keys name the file, the most specific wins (an exact key, then the pattern with the most text around `*`). An alias from the rule's own options comes first.
+A `#` specifier is offered only when Node.js would resolve it to the same file: never when a more specific key or an exclusion (`null`) takes it, nor when its conditions name different files (such as `types` and `default`), since which one applies depends on who resolves it. Where several keys name the file, an exact key wins, then the pattern whose target pins down the most of the path. An alias from the rule's own options comes first.
 
 # Supported Rules
 * [`ts-imports`](https://github.com/buddyron/eslint-plugin-preferred-import/blob/main/documents/ts-imports.md) : Checks for replaceable paths based on `basePath` and `paths` field in tsconfig.json, and is auto-fixable.

@@ -3,56 +3,77 @@ import path from 'path'
 
 import { toImportPath } from './path'
 
-// One key of "imports" and one path it names. `specificity` ranks the keys that match a file, as Node.js
-// ranks them when it resolves: an exact key first, then the pattern with the most text around its `*`.
+// One key of "imports" with the path it names. `match` gives the specifier that names a file through
+// this key, and `specificity` ranks the keys that name the same file: an exact key first, then the
+// pattern whose target pins down the most of the path.
 interface PackageImportMatcher {
+  key: string
   specificity: number
   match: (absolutePath: string) => string | null
 }
 
-const NO_MATCH: PackageImportMatcher = { specificity: -1, match: () => null }
-
 // Extensions a relative import may leave out of a path that a subpath import names with one.
 const OMITTABLE_EXTENSIONS = ['.ts', '.tsx', '.mts', '.cts', '.js', '.jsx', '.mjs', '.cjs']
 
-const stripExtension = (filePath: string) => {
-  const extension = OMITTABLE_EXTENSIONS.find((candidate) => filePath.endsWith(candidate))
-  return extension ? filePath.slice(0, -extension.length) : filePath
+// The extensions an import may name a TypeScript file with, as its ESM output wants.
+const IMPORT_EXTENSIONS: Record<string, string[]> = {
+  '.ts': ['.js'],
+  '.tsx': ['.js', '.jsx'],
+  '.mts': ['.mjs'],
+  '.cts': ['.cjs'],
 }
 
-// The paths a target names: a string, or each string under its conditions or in its fallback array.
-const getTargetPaths = (target: unknown): string[] => {
+const splitExtension = (filePath: string) => {
+  const extension = OMITTABLE_EXTENSIONS.find((candidate) => filePath.endsWith(candidate)) ?? ''
+  return { stem: filePath.slice(0, filePath.length - extension.length), extension }
+}
+
+/**
+ * The one path a target names whatever the conditions, or null: for a package, an exclusion (null), or
+ * conditions that name different paths, since which one applies depends on who resolves it.
+ * Conditions name one path only when every condition names it and `default` is among them.
+ * Of an array, Node.js takes the first entry that resolves, which is the first one when it is a path.
+ */
+const getTargetPath = (target: unknown): string | null => {
   if (typeof target === 'string') {
-    return target.startsWith('./') ? [target] : []
+    return target.startsWith('./') ? target : null
+  }
+  if (Array.isArray(target)) {
+    return getTargetPath(target[0])
   }
   if (target !== null && typeof target === 'object') {
-    return Object.values(target).flatMap(getTargetPaths)
+    const paths = Object.values(target).map(getTargetPath)
+    return 'default' in target && paths.every((targetPath) => targetPath === paths[0]) ? paths[0] : null
   }
-  return []
+  return null
 }
 
-const makeMatcher = (packageDirectory: string, key: string, targetPath: string): PackageImportMatcher => {
+const makeMatcher = (packageDirectory: string, key: string, targetPath: string): PackageImportMatcher | null => {
   const keyStar = key.indexOf('*')
   const targetStar = targetPath.indexOf('*')
 
   if ((keyStar === -1) !== (targetStar === -1)) {
     // A pattern key needs a pattern target and a plain key a plain one; Node.js refuses the rest
-    return NO_MATCH
+    return null
   }
 
   if (keyStar === -1) {
-    // `"#config": "./src/config.ts"` matches that file, written with any or no extension, or as its folder's index
+    // `"#config": "./src/config.ts"` names that file, with its extension, without one, with the extension
+    // its build gives it (.js), or as its folder when it is an index file
     const target = path.resolve(packageDirectory, targetPath)
-    const targetWithoutExtension = stripExtension(target)
-    const candidates = new Set([target, targetWithoutExtension])
-    if (path.basename(targetWithoutExtension) === 'index') {
-      candidates.add(path.dirname(targetWithoutExtension))
-    }
+    const { stem, extension } = splitExtension(target)
+    const names = new Set([target, stem, ...(IMPORT_EXTENSIONS[extension] ?? []).map((other) => stem + other)])
+    const folder = path.basename(stem) === 'index' ? path.dirname(stem) : null
     return {
+      key,
       specificity: Number.POSITIVE_INFINITY,
-      // An import may name a .ts file with .js, as TypeScript's ESM output wants
-      match: (absolutePath) =>
-        candidates.has(absolutePath) || candidates.has(stripExtension(absolutePath)) ? key : null,
+      match: (absolutePath) => {
+        if (absolutePath === folder) {
+          // `../utils` is the file utils.ts where there is one, not the folder's index
+          return OMITTABLE_EXTENSIONS.some((other) => fs.existsSync(folder + other)) ? null : key
+        }
+        return names.has(absolutePath) ? key : null
+      },
     }
   }
 
@@ -65,6 +86,7 @@ const makeMatcher = (packageDirectory: string, key: string, targetPath: string):
     .split('/')
     .join(path.sep)
   return {
+    key,
     specificity: prefix.length + suffix.length,
     match: (absolutePath) => {
       if (
@@ -75,9 +97,44 @@ const makeMatcher = (packageDirectory: string, key: string, targetPath: string):
         return null
       }
       const middle = toImportPath(absolutePath.slice(prefix.length, absolutePath.length - suffix.length))
-      return middle === '' ? null : `${key.slice(0, keyStar)}${middle}${key.slice(keyStar + 1)}`
+      // Node.js reads `#`, `?` and `%` in a specifier as URL syntax, and refuses a node_modules segment
+      if (
+        middle === '' ||
+        /[#?%]/.test(middle) ||
+        middle.split('/').some((part) => part.toLowerCase() === 'node_modules')
+      ) {
+        return null
+      }
+      return `${key.slice(0, keyStar)}${middle}${key.slice(keyStar + 1)}`
     },
   }
+}
+
+/**
+ * The key Node.js resolves `specifier` through: the key equal to it, else the pattern key that matches
+ * it with the longest text before its `*`, then the longest such key, then the first listed.
+ */
+export const selectPackageImportKey = (keys: readonly string[], specifier: string): string | null => {
+  if (keys.includes(specifier)) {
+    return specifier
+  }
+  let best: string | null = null
+  for (const key of keys) {
+    const star = key.indexOf('*')
+    if (
+      star === -1 ||
+      star !== key.lastIndexOf('*') ||
+      specifier.length < key.length ||
+      !specifier.startsWith(key.slice(0, star)) ||
+      !specifier.endsWith(key.slice(star + 1))
+    ) {
+      continue
+    }
+    if (best === null || star > best.indexOf('*') || (star === best.indexOf('*') && key.length > best.length)) {
+      best = key
+    }
+  }
+  return best
 }
 
 const findPackageJson = (directory: string): string | null => {
@@ -92,14 +149,19 @@ const findPackageJson = (directory: string): string | null => {
   }
 }
 
-// Read once per package.json until it changes, since every linted file of a package asks for the same one.
-const cache = new Map<string, { mtimeMs: number; matchers: PackageImportMatcher[] }>()
+interface PackageImports {
+  keys: string[]
+  matchers: PackageImportMatcher[]
+}
 
-const readMatchers = (packageJsonPath: string): PackageImportMatcher[] => {
+// Read once per package.json until it changes, since every linted file of a package asks for the same one.
+const cache = new Map<string, { mtimeMs: number; packageImports: PackageImports }>()
+
+const readPackageImports = (packageJsonPath: string): PackageImports => {
   const { mtimeMs } = fs.statSync(packageJsonPath)
   const cached = cache.get(packageJsonPath)
   if (cached?.mtimeMs === mtimeMs) {
-    return cached.matchers
+    return cached.packageImports
   }
 
   let imports: unknown
@@ -110,21 +172,27 @@ const readMatchers = (packageJsonPath: string): PackageImportMatcher[] => {
   }
 
   const packageDirectory = path.dirname(packageJsonPath)
-  const matchers =
+  const entries =
     imports !== null && typeof imports === 'object'
-      ? Object.entries(imports)
-          .filter(([key]) => key.startsWith('#'))
-          .flatMap(([key, target]) =>
-            getTargetPaths(target).map((targetPath) => makeMatcher(packageDirectory, key, targetPath)),
-          )
+      ? Object.entries(imports).filter(([key]) => key.startsWith('#'))
       : []
-  cache.set(packageJsonPath, { mtimeMs, matchers })
-  return matchers
+  const packageImports = {
+    keys: entries.map(([key]) => key),
+    matchers: entries.flatMap(([key, target]) => {
+      const targetPath = getTargetPath(target)
+      const matcher = targetPath === null ? null : makeMatcher(packageDirectory, key, targetPath)
+      return matcher ? [matcher] : []
+    }),
+  }
+  cache.set(packageJsonPath, { mtimeMs, packageImports })
+  return packageImports
 }
 
 /**
- * The `#` specifier of the nearest package.json's "imports" that points at `absolutePath`, or null.
- * Where several do, the most specific one; among equals, the first listed.
+ * The `#` specifier of the nearest package.json's "imports" that names `absolutePath`, or null.
+ * A specifier counts only when Node.js resolves it through the key it came from, so a more specific key
+ * or an exclusion never sends it to another file. Where several count, the most specific; among
+ * equals, the first listed.
  * @param fromDirectory The directory of the file being linted, where the search for package.json starts.
  * @param absolutePath The file a relative import points at.
  */
@@ -133,10 +201,15 @@ export const findPackageImport = (fromDirectory: string, absolutePath: string) =
   if (!packageJsonPath) {
     return null
   }
+  const { keys, matchers } = readPackageImports(packageJsonPath)
   let best: { specifier: string; specificity: number } | null = null
-  for (const { specificity, match } of readMatchers(packageJsonPath)) {
+  for (const { key, specificity, match } of matchers) {
     const specifier = match(absolutePath)
-    if (specifier !== null && (best === null || specificity > best.specificity)) {
+    if (
+      specifier !== null &&
+      selectPackageImportKey(keys, specifier) === key &&
+      (best === null || specificity > best.specificity)
+    ) {
       best = { specifier, specificity }
     }
   }

@@ -3,15 +3,26 @@
   "private": true,
   "imports": {
     "#src/*": "./src/*",
+    "#src/settings": "./lib/settings.ts",
+    "#src/elsewhere/*": "./elsewhere/*",
+    "#src/hidden/*": null,
     "#lib/*.js": "./lib/*.js",
     "#config": "./src/config.ts",
     "#utils": {
       "types": "./src/utils/index.ts",
       "default": "./dist/utils/index.js"
     },
+    "#same": {
+      "import": "./src/same.ts",
+      "default": "./src/same.ts"
+    },
     "#dist/*": [
+      "./dist/*",
+      "./fallback/*"
+    ],
+    "#node/*": [
       {
-        "node": "./dist/*"
+        "node": "./node/*"
       },
       "./fallback/*"
     ],

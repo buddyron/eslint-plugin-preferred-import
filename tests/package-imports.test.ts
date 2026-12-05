@@ -23,18 +23,19 @@ const rewrites: [string, string][] = [
   ['../../src/util/one', '#src/util/one'],
   ['../util/one.ts', '#src/util/one.ts'],
   ['../../lib/a.js', '#lib/a.js'],
+  // An exact key wins over a pattern that also names the file
   ['../config', '#config'],
   ['../config.ts', '#config'],
   ['../config.js', '#config'],
-  ['../utils', '#utils'],
-  ['../utils/index', '#utils'],
-  ['../utils/index.ts', '#utils'],
-  ['../utils/index.js', '#utils'],
+  ['../../lib/settings', '#src/settings'],
+  ['../../elsewhere/x', '#src/elsewhere/x'],
+  // Conditions that all name one file count; `#utils` names two (types and default), so `#src/*` is used
+  ['../same', '#same'],
+  ['../utils', '#src/utils'],
+  ['../utils/index.js', '#src/utils/index.js'],
+  // Of a fallback array, the first path is the one Node.js takes
   ['../../dist/x', '#dist/x'],
-  // An exact key wins over a pattern that also names the file
-  ['../../dist/utils/index.js', '#utils'],
-  ['../../dist/utils/other.js', '#dist/utils/other.js'],
-  ['../../fallback/y', '#dist/y'],
+  ['../../dist/utils/index.js', '#dist/utils/index.js'],
 ]
 
 // Relative imports that no subpath import names
@@ -49,6 +50,14 @@ const kept = [
   '../../some-package',
   '../../src',
   '../../outside/x',
+  // `#src/*` would name these, but Node.js resolves the specifier through a more specific key:
+  // `#src/settings` (lib/settings.ts), `#src/elsewhere/*` (./elsewhere) and the excluded `#src/hidden/*`
+  '../settings',
+  '../elsewhere/x',
+  '../hidden/x',
+  // A later fallback entry, or a path only some conditions name, depends on who resolves it
+  '../../fallback/y',
+  '../../node/x',
   // A current directory import is ignored by default
   './two',
 ]
