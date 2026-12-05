@@ -1,1 +1,0 @@
-{"version":3,"file":"js-imports.d.ts","sourceRoot":"","sources":["../../src/rules/js-imports.ts"],"names":[],"mappings":"AAKA,KAAK,OAAO,GAAG;IACb;QACE,YAAY,CAAC,EAAE;aAAG,GAAG,IAAI,MAAM,GAAG,MAAM;SAAE,CAAA;QAC1C,4BAA4B,CAAC,EAAE,OAAO,CAAA;KACvC;CACF,CAAA;;AAUD,wBAgGE"}

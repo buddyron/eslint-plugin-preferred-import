@@ -1,13 +1,17 @@
-export const getOptionsInjectedRule = (rule, options) => ({
+import { TSESLint } from '@typescript-eslint/utils'
+
+// Runs `rule` with `options` in every test case, so a test file states its options once.
+export const getOptionsInjectedRule = <MessageIds extends string, Options extends readonly unknown[]>(
+  rule: TSESLint.RuleModule<MessageIds, Options>,
+  options: Options,
+): TSESLint.RuleModule<MessageIds, Options> => ({
   ...rule,
   create: (context) => {
-    // Copy and inject options
     const injectedContext = { ...context, options }
 
-    // Copy original prototype of context to new context
+    // Keep the context's prototype, where ESLint puts filename, sourceCode and the rest
     Object.setPrototypeOf(injectedContext, Object.getPrototypeOf(context))
 
-    // Call original create function
     return rule.create(injectedContext)
   },
 })

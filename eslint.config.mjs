@@ -1,33 +1,24 @@
-import typescriptEslint from '@typescript-eslint/eslint-plugin';
-import typescriptParser from '@typescript-eslint/parser';
-import importPlugin from 'eslint-plugin-import';
-import prettierPlugin from 'eslint-plugin-prettier';
-import preferredImport from './dist/index.js';
+import typescriptParser from '@typescript-eslint/parser'
+import importX from 'eslint-plugin-import-x'
 
 export default [
   {
-    files: ['**/*.{js,ts}'],
+    ignores: ['dist/**'],
+  },
+  {
+    files: ['**/*.ts'],
     languageOptions: {
       parser: typescriptParser,
       parserOptions: {
-        ecmaVersion: 12,
+        ecmaVersion: 2020,
         sourceType: 'module',
-        project: ['./tsconfig.json', './tsconfig.build.json'],
-      },
-      globals: {
-        browser: true,
-        es2021: true,
       },
     },
     plugins: {
-      '@typescript-eslint': typescriptEslint,
-      import: importPlugin,
-      prettier: prettierPlugin,
-      'preferred-import': preferredImport,
+      'import-x': importX,
     },
     rules: {
-      'require-jsdoc': 'off',
-      'import/order': [
+      'import-x/order': [
         'error',
         {
           'newlines-between': 'always',
@@ -36,12 +27,6 @@ export default [
           pathGroupsExcludedImportTypes: ['builtin'],
         },
       ],
-      'no-unused-vars': 'off',
-      'preferred-import/ts-imports': 'error',
-      'preferred-import/js-imports': 'error',
     },
   },
-  {
-    ignores: ['dist/**/*'],
-  },
-];
+]

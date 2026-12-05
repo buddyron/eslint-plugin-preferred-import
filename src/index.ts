@@ -1,8 +1,12 @@
-import noRelativePathImports from './rules/js-imports'
+import jsImports from './rules/js-imports'
 import tsImports from './rules/ts-imports'
 
-// Import all rules in lib/rules
-module.exports.rules = {
-  'ts-imports': tsImports,
-  'js-imports': noRelativePathImports,
+const { name, version } = require('../package.json') as { name: string; version: string }
+
+export = {
+  meta: { name, version },
+  rules: {
+    'ts-imports': tsImports,
+    'js-imports': jsImports,
+  },
 }

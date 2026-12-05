@@ -1,7 +1,14 @@
 import path from 'path'
 
 import { createRule } from '../utils/createRule'
-import { getLintingFilePath } from '../utils/path'
+import {
+  findMappingPath,
+  getLintingFilePath,
+  isRelativeImportPath,
+  MappingPath,
+  reportPreferredImport,
+  toImportPath,
+} from '../utils/path'
 
 type Options = [
   {
@@ -11,12 +18,6 @@ type Options = [
 ]
 
 type MessageIds = 'hasPreferredImport'
-
-type MappingPath = {
-  absoluteSrcPath: string
-  distPath: string
-  isExactMatch: boolean
-}
 
 export default createRule<Options, MessageIds>({
   name: 'js-imports',
@@ -33,12 +34,11 @@ export default createRule<Options, MessageIds>({
           resolveAlias: {
             description: 'Alias for path',
             type: 'object',
-            default: {},
+            additionalProperties: { type: 'string' },
           },
           ignoreCurrentDirectoryImport: {
             description: 'Ignore lint for import of current folder reference (`./`)',
             type: 'boolean',
-            default: true,
           },
         },
         additionalProperties: false,
@@ -54,13 +54,12 @@ export default createRule<Options, MessageIds>({
       ignoreCurrentDirectoryImport: true,
     },
   ],
-  create(context, [options]) {
-    const { resolveAlias: resolveAliasMap, ignoreCurrentDirectoryImport } = options || {}
-
-    const mappingPaths: MappingPath[] = Object.keys(resolveAliasMap || {}).map((distPath) => {
+  create(context, [{ resolveAlias = {}, ignoreCurrentDirectoryImport }]) {
+    // An alias ending in '$' matches only that exact path, as in webpack's resolve.alias.
+    const mappingPaths: MappingPath[] = Object.entries(resolveAlias).map(([distPath, absoluteSrcPath]) => {
       const isExactMatch = distPath.endsWith('$')
       return {
-        absoluteSrcPath: resolveAliasMap![distPath],
+        absoluteSrcPath,
         distPath: isExactMatch ? distPath.slice(0, -1) : distPath,
         isExactMatch,
       }
@@ -68,16 +67,9 @@ export default createRule<Options, MessageIds>({
 
     return {
       ImportDeclaration(node): void {
-        const { source } = node
+        const importPath = node.source.value
 
-        const matchResult = /^(["'])(.*)(\1)$/g.exec(source?.raw?.trim() || '')
-        if (!matchResult) {
-          return
-        }
-
-        const [_, quote, importPath] = matchResult
-
-        if (!importPath.split(path.sep).find((subPath) => ['.', '..'].includes(subPath))) {
+        if (!isRelativeImportPath(importPath)) {
           return
         }
 
@@ -85,32 +77,16 @@ export default createRule<Options, MessageIds>({
           return
         }
 
-        const lintingFilePath = getLintingFilePath(context)
-        const lintingDirectoryPath = path.dirname(lintingFilePath)
+        const lintingDirectoryPath = path.dirname(getLintingFilePath(context))
         const absoluteImportPath = path.resolve(lintingDirectoryPath, importPath)
 
-        const resolveAlias = mappingPaths.find(({ absoluteSrcPath, isExactMatch }) =>
-          isExactMatch
-            ? absoluteImportPath.toLowerCase() === absoluteSrcPath.toLowerCase()
-            : absoluteImportPath.toLowerCase().startsWith(absoluteSrcPath.toLowerCase()),
-        )
-
-        if (!resolveAlias) {
+        const mappingPath = findMappingPath(mappingPaths, absoluteImportPath)
+        if (!mappingPath) {
           return
         }
 
-        const fixedFilePath = `${resolveAlias.distPath}${absoluteImportPath.slice(resolveAlias.absoluteSrcPath.length)}`
-
-        if (fixedFilePath !== importPath) {
-          context.report({
-            node,
-            data: { filePath: fixedFilePath },
-            messageId: 'hasPreferredImport',
-            fix(fixer) {
-              return fixer.replaceText(source, `${quote}${fixedFilePath}${quote}`)
-            },
-          })
-        }
+        const rest = toImportPath(absoluteImportPath.slice(mappingPath.absoluteSrcPath.length))
+        reportPreferredImport(context, 'hasPreferredImport', node, `${mappingPath.distPath}${rest}`)
       },
     }
   },
