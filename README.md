@@ -38,11 +38,9 @@ export default tseslint.config(
         projectService: true, // Automatically finds the nearest tsconfig for each file
       },
     },
-    plugins: { 'preferred-import': preferredImport },
-    rules: {
-      'preferred-import/ts-imports': 'error',
-    },
   },
+  // Turns ts-imports on for .ts, .tsx, .mts and .cts files
+  preferredImport.configs.recommended,
   { ignores: ['**/node_modules/**','**/dist/**','**/.next/**','**/.turbo/**'] },
 )
 ```
@@ -69,6 +67,8 @@ Here is a suggested ESLint configuration for ESLint 8.57:
 }
 ```
 
+On ESLint 8.57, `"extends": ["plugin:preferred-import/recommended-legacy"]` turns the same rule on, with `parserOptions.project` set as above.
+
 The ts-imports rule checks for replaceable paths based on the basePath and paths fields in the tsconfig.json file, and it is auto-fixable.
 
 ## If your project is based on JavaScript, use the `js-imports` rule
@@ -91,6 +91,20 @@ module.exports = {
 ```
 
 The js-imports rule checks for replaceable paths based on the configuration provided in the rules object, and it is auto-fixable.
+
+## Every module path is checked
+Both rules check each module path written as a string: `import` and `export ... from`, `import()`, `import x = require()`, `import('...')` types, `require()` and `require.resolve()`, and the module calls of Jest (`jest.mock`, `jest.requireActual`, ...) and Vitest (`vi.mock`, `vi.importActual`, ...).
+
+## package.json "imports"
+With `usePackageImports: true`, both rules also rewrite a relative import to the `#` subpath import of the nearest package.json that names the same file:
+```json
+{ "imports": { "#src/*": "./src/*", "#config": "./src/config.ts" } }
+```
+```javascript
+import { one } from '../util/one' // becomes '#src/util/one'
+import { config } from '../config.js' // becomes '#config'
+```
+Where several keys name the file, the most specific wins (an exact key, then the pattern with the most text around `*`). An alias from the rule's own options comes first.
 
 # Supported Rules
 * [`ts-imports`](https://github.com/buddyron/eslint-plugin-preferred-import/blob/main/documents/ts-imports.md) : Checks for replaceable paths based on `basePath` and `paths` field in tsconfig.json, and is auto-fixable.
