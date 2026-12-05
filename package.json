@@ -1,19 +1,25 @@
 {
   "name": "eslint-plugin-preferred-import",
-  "version": "1.1.1",
+  "version": "2.0.0",
   "description": "Lint rule to autofix unpreferred imports",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
+  "files": [
+    "dist"
+  ],
   "scripts": {
+    "prepublishOnly": "npm run clean && npm run build",
     "build": "tsc -p tsconfig.build.json",
-    "clean": "tsc -p tsconfig.build.json --build --clean",
-    "format": "prettier --write src/**/*.ts",
+    "clean": "rm -rf dist",
+    "format": "prettier --write \"src/**/*.ts\" \"tests/**/*.ts\"",
+    "lint": "eslint src tests",
+    "typecheck": "tsc -p tsconfig.test.json --noEmit",
     "test": "jest",
     "prepare": "husky install"
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/ronparkdev/eslint-plugin-preferred-import.git"
+    "url": "git+https://github.com/buddyron/eslint-plugin-preferred-import.git"
   },
   "keywords": [
     "eslint",
@@ -27,34 +33,34 @@
   "author": "Sang Min Park (ronparkdev)",
   "license": "BSD-2-Clause",
   "bugs": {
-    "url": "https://github.com/ronparkdev/eslint-plugin-preferred-import/issues",
+    "url": "https://github.com/buddyron/eslint-plugin-preferred-import/issues",
     "email": "ronpark.dev@gmail.com"
   },
-  "homepage": "https://github.com/ronparkdev/eslint-plugin-preferred-import#readme",
-  "devDependencies": {
-    "@types/jest": "^30",
-    "@types/micromatch": "^4.0.9",
-    "@typescript-eslint/eslint-plugin": "^8",
-    "@typescript-eslint/parser": "^8",
-    "@typescript-eslint/rule-tester": "^8.40.0",
-    "eslint": "^9.0.0",
-    "eslint-config-google": "^0.14.0",
-    "eslint-config-prettier": "^10",
-    "eslint-plugin-import": "^2.32.0",
-    "eslint-plugin-prettier": "^5.5.4",
-    "husky": "^8.0.1",
-    "jest": "^30",
-    "lint-staged": "^13.0.1",
-    "prettier": "^3",
-    "ts-jest": "^29",
-    "typescript": "^5"
-  },
-  "engines": {
-    "node": ">=16.0.0"
+  "homepage": "https://github.com/buddyron/eslint-plugin-preferred-import#readme",
+  "peerDependencies": {
+    "eslint": "^8.57.0 || ^9.0.0 || ^10.0.0"
   },
   "dependencies": {
-    "@typescript-eslint/utils": "^8",
-    "micromatch": "^4.0.5"
+    "@typescript-eslint/utils": "^8.74.0"
+  },
+  "devDependencies": {
+    "@types/jest": "^30.0.0",
+    "@types/node": "^22.0.0",
+    "@typescript-eslint/parser": "^8.74.0",
+    "@typescript-eslint/rule-tester": "^8.74.0",
+    "eslint": "^10.16.0",
+    "eslint-plugin-import-x": "^4.19.0",
+    "eslint-v8": "npm:eslint@^8.57.1",
+    "eslint-v9": "npm:eslint@^9.39.5",
+    "husky": "^8.0.1",
+    "jest": "^30.5.2",
+    "lint-staged": "^13.0.1",
+    "prettier": "^3.10.2",
+    "ts-jest": "^29.4.15",
+    "typescript": "^5.9.0"
+  },
+  "engines": {
+    "node": "^18.18.0 || ^20.9.0 || >=21.1.0"
   },
   "lint-staged": {
     "*.ts": "prettier --write"

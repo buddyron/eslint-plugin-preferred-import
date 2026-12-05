@@ -61,3 +61,7 @@ import BarService from 'service/bar'
 ### `ignoreCurrentDirectoryImport` : 
 * Ignore lint for import of current folder reference (`./`)
 * default is `true`
+
+### `usePackageImports` :
+* Also prefer the `#` subpath imports of the nearest package.json ("imports" field)
+* default is `false`

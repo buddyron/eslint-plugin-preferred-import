@@ -77,5 +77,9 @@ import BarService from '@service/bar'
 * Ignore lint for import of current folder reference (`./`)
 * default is `true`
 
+### `usePackageImports` :
+* Also prefer the `#` subpath imports of the nearest package.json ("imports" field)
+* default is `false`
+
 ## Notes
 In general, Import of current folder reference (./) is an important meaning for a relation between current logic and child logic. So, suggest that turn off `ignoreCurrentDirectoryImport` option for it.
