@@ -1,0 +1,23 @@
+{
+  "name": "preferred-import-fixture-package-imports",
+  "private": true,
+  "imports": {
+    "#src/*": "./src/*",
+    "#lib/*.js": "./lib/*.js",
+    "#config": "./src/config.ts",
+    "#utils": {
+      "types": "./src/utils/index.ts",
+      "default": "./dist/utils/index.js"
+    },
+    "#dist/*": [
+      {
+        "node": "./dist/*"
+      },
+      "./fallback/*"
+    ],
+    "#hidden/*": null,
+    "#mismatch/*": "./mismatch/file.ts",
+    "#external": "some-package",
+    "not-hash": "./other/not-hash.ts"
+  }
+}

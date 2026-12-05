@@ -3,8 +3,10 @@ import path from 'path'
 import { ESLintUtils } from '@typescript-eslint/utils'
 
 import { createRule } from '../utils/createRule'
+import { findPackageImport } from '../utils/packageImports'
 import {
   findMappingPath,
+  getImportSourceListeners,
   getLintingFilePath,
   isRelativeImportPath,
   MappingPath,
@@ -15,6 +17,7 @@ import {
 type Options = [
   {
     ignoreCurrentDirectoryImport?: boolean
+    usePackageImports?: boolean
   },
 ]
 
@@ -38,6 +41,10 @@ export default createRule<Options, MessageIds>({
             description: 'Ignore lint for import of current folder reference (`./`)',
             type: 'boolean',
           },
+          usePackageImports: {
+            description: 'Also prefer the `#` subpath imports of the nearest package.json',
+            type: 'boolean',
+          },
         },
         additionalProperties: false,
       },
@@ -49,9 +56,10 @@ export default createRule<Options, MessageIds>({
   defaultOptions: [
     {
       ignoreCurrentDirectoryImport: true,
+      usePackageImports: false,
     },
   ],
-  create(context, [{ ignoreCurrentDirectoryImport }]) {
+  create(context, [{ ignoreCurrentDirectoryImport, usePackageImports }]) {
     const { program } = ESLintUtils.getParserServices(context)
 
     const { paths = {}, baseUrl = program.getCurrentDirectory() } = program.getCompilerOptions()
@@ -82,38 +90,35 @@ export default createRule<Options, MessageIds>({
         )
       })
 
-    return {
-      ImportDeclaration(node): void {
-        const importFilePath = node.source.value
+    return getImportSourceListeners((node, source) => {
+      const importFilePath = source.value
 
-        if (ignoreCurrentDirectoryImport && importFilePath.startsWith('./')) {
-          return
-        }
+      if (ignoreCurrentDirectoryImport && importFilePath.startsWith('./')) {
+        return
+      }
 
-        const directoryPath = path.dirname(getLintingFilePath(context))
-        const absoluteImportFilePath = path.resolve(
-          isRelativeImportPath(importFilePath) ? directoryPath : baseUrl,
-          importFilePath,
-        )
+      const directoryPath = path.dirname(getLintingFilePath(context))
+      const isRelative = isRelativeImportPath(importFilePath)
+      const absoluteImportFilePath = path.resolve(isRelative ? directoryPath : baseUrl, importFilePath)
 
-        if (isLibraryPath(absoluteImportFilePath)) {
-          return
-        }
+      if (isLibraryPath(absoluteImportFilePath)) {
+        return
+      }
 
-        const mappingPath = findMappingPath(mappingPaths, absoluteImportFilePath)
-        if (!mappingPath) {
-          return
-        }
-
-        const preferredPath = mappingPath.isExactMatch
+      const mappingPath = findMappingPath(mappingPaths, absoluteImportFilePath)
+      const preferredPath = mappingPath
+        ? mappingPath.isExactMatch
           ? mappingPath.distPath
           : path.posix.join(
               mappingPath.distPath,
               toImportPath(absoluteImportFilePath.slice(mappingPath.absoluteSrcPath.length)),
             )
-
-        reportPreferredImport(context, 'hasTsPathsImport', node, preferredPath)
-      },
-    }
+        : usePackageImports && isRelative
+          ? findPackageImport(directoryPath, absoluteImportFilePath)
+          : null
+      if (preferredPath !== null) {
+        reportPreferredImport(context, 'hasTsPathsImport', node, source, preferredPath)
+      }
+    })
   },
 })
